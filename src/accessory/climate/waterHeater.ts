@@ -8,9 +8,10 @@ import { strings } from '../../i18n/i18n.js';
 
 import { AccessoryType, CustomCharacteristicKey, EveCharacteristicKey, HKCharacteristicKey, MQTTKey, MQTTKeys } from '../../model/enums.js';
 import { HistoryType } from '../../model/history.js';
+import { EconetApi } from '../../model/http.js';
 import { AccessoryDependency, WaterHeaterData } from '../../model/types.js';
 
-import { HOUR } from '../../tools/time.js';
+import { HOUR, MINUTE } from '../../tools/time.js';
 
 const DEFAULT_SETPOINT = 50;
 const DEFAULT_LOWER_LIMIT = 35;
@@ -20,6 +21,9 @@ const MODE_SWITCH_SUBTYPE_PREFIX = 'mode-';
 const ALERT_SUBTYPE = 'alert';
 const VALVE_SUBTYPE = 'valve';
 const VALVE_TITLE_PREFIX = 'Shut-OFF Valve - ';
+
+// The usage report is hourly and lags by up to about an hour
+const ENERGY_USAGE_INTERVAL = 30 * MINUTE;
 
 type TemperatureEntry = { temperature: number, timestamp: number }
 
@@ -40,6 +44,9 @@ export class WaterHeaterAccessory extends TemperatureControlAccessory {
 
   private alertService?: Service;
   private valveService?: Service;
+
+  private energyUsageTimer?: ReturnType<typeof setInterval>;
+  private isUpdatingEnergyUsage = false;
 
   constructor(dependency: AccessoryDependency, data: WaterHeaterData) {
     super(dependency, data, TemperatureDefaults(DEFAULT_SETPOINT, DEFAULT_LOWER_LIMIT, DEFAULT_UPPER_LIMIT));
@@ -99,6 +106,44 @@ export class WaterHeaterAccessory extends TemperatureControlAccessory {
     this.setupHealth(CustomCharacteristicKey.TankHealth, data['@TANK']?.value, MQTTKey.TANK_HEALTH_U, strings.waterHeater.tankHealth);
     this.setupHealth(CustomCharacteristicKey.CompressorHealth, data['@COMBUSTION']?.value, MQTTKey.COMPRESSOR_HEALTH_U,
       strings.waterHeater.compressorHealth);
+
+    // The device connection reports TotalConsumption over MQTT, the user connection only through the usage report
+    if (!this.isDeviceAuth) {
+      this.setupEnergyUsage(data);
+    }
+  }
+
+  public teardown() {
+    clearInterval(this.energyUsageTimer);
+    super.teardown();
+  }
+
+  private setupEnergyUsage(data: WaterHeaterData) {
+
+    this.setupCharacteristic(EveCharacteristicKey.TotalConsumption, this.getProperty(EveCharacteristicKey.TotalConsumption) ?? 0);
+
+    const update = async () => {
+
+      if (this.isUpdatingEnergyUsage) {
+        return;
+      }
+
+      this.isUpdatingEnergyUsage = true;
+      try {
+        const total = await EconetApi.getTotalEnergyUsage(data);
+        if (total !== undefined) {
+          const rounded = Math.round(total * 100) / 100;
+          if (this.onUpdate(EveCharacteristicKey.TotalConsumption, rounded)) {
+            this.log.ifDebug(strings.waterHeater.totalConsumption.replace('%d', rounded.toString()), this.name);
+          }
+        }
+      } finally {
+        this.isUpdatingEnergyUsage = false;
+      }
+    };
+
+    update();
+    this.energyUsageTimer = setInterval(update, ENERGY_USAGE_INTERVAL);
   }
 
   public mqttMessageReceived(message: Record<string, ValueOrObject<PrimitiveTypes>>): void {

@@ -55,6 +55,10 @@ type LocationData = {
   equiptments: EquipmentData[],
 }
 
+export type EnergyUsageResponse = {
+  results?: { energy_usage?: { data?: { name: string, value: number }[] } },
+}
+
 export type LocationsResponse = {
   results: {locations: LocationData[]},
 }

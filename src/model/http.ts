@@ -3,7 +3,7 @@ import axios, { AxiosRequestConfig, AxiosResponse, isAxiosError } from 'axios';
 import { DeviceAuth, UserAuth } from './auth.js';
 
 import { EquipmentType } from './enums.js';
-import { DeviceDetails, DeviceTokenData, EquipmentData, LocationsResponse, UserTokenData } from './types.js';
+import { DeviceDetails, DeviceTokenData, EnergyUsageResponse, EquipmentData, LocationsResponse, UserTokenData } from './types.js';
 
 import { strings } from '../i18n/i18n.js';
 
@@ -23,6 +23,10 @@ const BASE_URL_V2 = `https://${RHEEMCONNECT_HOST}/api/v/2`;
 const AUTH_USER_URL = `${BASE_URL_V1}/user/auth`;
 const AUTH_DEVICE_URL = `${BASE_URL_V2}/devices/${CLEARBLADE_KEY}/auth`;
 const LOCATIONS_URL = `${BASE_URL_V1}/code/${CLEARBLADE_KEY}/getUserDataForApp`;
+const DYNAMIC_ACTION_URL = `${BASE_URL_V1}/code/${CLEARBLADE_KEY}/dynamicAction`;
+
+// Starts before any unit's data, so the usage report covers the unit's whole life
+const ENERGY_USAGE_START = '2000-01-01T00:00:00.000Z';
 
 const HTTP_TIMEOUT = 10 * SECOND;
 
@@ -217,6 +221,38 @@ export class EconetApi {
     DeviceAuth.save(serialNumber, tokenData, this.dependency.email);
 
     return true;
+  }
+
+  public static async getTotalEnergyUsage(equipmentData: EquipmentData): Promise<number | undefined> {
+    return EconetApi.instance?.getTotalEnergyUsage(equipmentData);
+  }
+
+  // Lifetime kWh. The report's buckets change with the range (hours, days, months, or one total), so they are summed.
+  private async getTotalEnergyUsage(equipmentData: EquipmentData): Promise<number | undefined> {
+
+    if (!this.userAuth || this.userAuth.isExpired) {
+      if (!await this.authenticateUser()) {
+        return;
+      }
+    }
+
+    const data = {
+      ACTION: 'waterheaterUsageReportView',
+      device_name: equipmentData.device_name,
+      serial_number: equipmentData.serial_number,
+      start_date: ENERGY_USAGE_START,
+      end_date: new Date().toISOString(),
+      usage_type: 'energyUsage',
+    };
+
+    const usageData = await this.httpRequest<EnergyUsageResponse>(this.getTotalEnergyUsage.name, data, DYNAMIC_ACTION_URL);
+
+    const usage = usageData?.results?.energy_usage?.data;
+    if (!Array.isArray(usage)) {
+      return;
+    }
+
+    return usage.reduce((total, entry) => total + (typeof entry.value === 'number' ? entry.value : 0), 0);
   }
 
   private async getLocations(): Promise<EquipmentData[] | undefined> {

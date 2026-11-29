@@ -96,7 +96,7 @@ export class WaterHeaterAccessory extends TemperatureControlAccessory {
     this.setupAlertSensor(dependency, data);
     this.setupShutOffValve(dependency, data);
 
-    this.setupHealth(CustomCharacteristicKey.TankHealth, data['@TANK']?.value, MQTTKey.TANK_HEALTH_U, strings.waterHeater.tankHealth);
+    this.setupHealth(CustomCharacteristicKey.ElementHealth, data['@TANK']?.value, MQTTKey.ELEMENT_HEALTH_U, strings.waterHeater.elementHealth);
     this.setupHealth(CustomCharacteristicKey.CompressorHealth, data['@COMBUSTION']?.value, MQTTKey.COMPRESSOR_HEALTH_U,
       strings.waterHeater.compressorHealth);
   }

@@ -20,9 +20,9 @@ export enum CustomCharacteristicKey {
   AlarmDescription = 'AlarmDescription',
   AmbientTemperature = 'AmbientTemperature',
   CompressorHealth = 'CompressorHealth',
+  ElementHealth = 'ElementHealth',
   HotWaterAvailable = 'HotWaterAvailable',
   RecoveryRate = 'RecoveryRate',
-  TankHealth = 'TankHealth',
 }
 
 export enum HKCharacteristicKey {
@@ -55,6 +55,7 @@ export enum MQTTKey {
   COOL_SETPOINT_U = '@COOLSETPOINT',
   CURRENT_TEMP_D = 'UPHTRTMP',
   CURRENT_CONSUMPTION_D = 'POWRWATT',
+  ELEMENT_HEALTH_U = '@TANK',
   ENABLED_D = 'WHTRENAB',
   ENABLED_U = '@ENABLED',
   HEAT_SETPOINT_U = '@HEATSETPOINT',
@@ -67,7 +68,6 @@ export enum MQTTKey {
   RUNNINGSTATUS_U = '@RUNNING_STATUS',
   SETPOINT_D = 'WHTRSETP',
   SETPOINT_U = '@SETPOINT',
-  TANK_HEALTH_U = '@TANK',
   TOTAL_CONSUMPTION_D = 'TOTALKWH',
   UNDEFINED = 'MQTT_KEY_UNDEFINED',
   UNKNOWN = 'MQTT_KEY_UNKNOWN',

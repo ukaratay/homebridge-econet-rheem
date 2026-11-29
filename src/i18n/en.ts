@@ -9,10 +9,10 @@ const en = {
   characteristic: {
     ambientTemperature: 'Ambient Temperature',
     compressorHealth: 'Compressor Health',
+    elementHealth: 'Element Health',
     hotWaterAvailable: 'Hot Water',
     recoveryRate: 'Recovery Rate',
     recoveryRateUnits: '° per hour',
-    tankHealth: 'Tank Health',
   },
 
   config: {
@@ -121,6 +121,7 @@ const en = {
     currentConsumption: '%s consumption is %dW', // accessory name, value
     disabled: '%s is disabled', // device name
     disabledSet: 'Setting %s to disabled…', // device name
+    elementHealth: '%s element health is %d%', // device name
     idle: '%s is idle', // device name
     enabled: '%s is enabled', // device name
     enabledSet: 'Setting %s to enabled…', // device name
@@ -130,7 +131,6 @@ const en = {
     shutOffValve: 'Shut-Off Valve',
     shutOffValveClosed: '%s shut-off valve is closed', // device name
     shutOffValveOpen: '%s shut-off valve is open', // device name
-    tankHealth: '%s tank health is %d%', // device name
     totalConsumption: '%s consumption is %dkWh', // accessory name, value
   },
 };

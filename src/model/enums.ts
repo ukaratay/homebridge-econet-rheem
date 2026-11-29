@@ -19,8 +19,10 @@ export type CharacteristicKey = CustomCharacteristicKey | HKCharacteristicKey | 
 export enum CustomCharacteristicKey {
   AlarmDescription = 'AlarmDescription',
   AmbientTemperature = 'AmbientTemperature',
+  CompressorHealth = 'CompressorHealth',
   HotWaterAvailable = 'HotWaterAvailable',
   RecoveryRate = 'RecoveryRate',
+  TankHealth = 'TankHealth',
 }
 
 export enum HKCharacteristicKey {
@@ -49,6 +51,7 @@ export enum MQTTKey {
   ALERT_COUNT_D = 'ALRMALRT',
   ALERT_COUNT_U = '@ALERTCOUNT',
   AMBIENT_TEMP_D = 'AMBIENTT',
+  COMPRESSOR_HEALTH_U = '@COMBUSTION',
   COOL_SETPOINT_U = '@COOLSETPOINT',
   CURRENT_TEMP_D = 'UPHTRTMP',
   CURRENT_CONSUMPTION_D = 'POWRWATT',
@@ -64,9 +67,11 @@ export enum MQTTKey {
   RUNNINGSTATUS_U = '@RUNNING_STATUS',
   SETPOINT_D = 'WHTRSETP',
   SETPOINT_U = '@SETPOINT',
+  TANK_HEALTH_U = '@TANK',
   TOTAL_CONSUMPTION_D = 'TOTALKWH',
   UNDEFINED = 'MQTT_KEY_UNDEFINED',
-  UNKNOWN = 'MQTT_KEY_UNKNOWN'
+  UNKNOWN = 'MQTT_KEY_UNKNOWN',
+  VALVE_STATUS_U = '@VALVESTATUS',
 }
 
 export type MQTTKeys = { device: MQTTKey, user: MQTTKey};

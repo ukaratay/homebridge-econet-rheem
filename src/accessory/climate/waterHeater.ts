@@ -2,7 +2,7 @@ import { CharacteristicSetHandler, CharacteristicValue, PrimitiveTypes, Service 
 
 import { TemperatureControlAccessory, TemperatureDefaults } from './temperatureControl.js';
 
-import { OnUpdateHandler } from '../abstract/base.js';
+import { OnUpdateHandler, ValueOrObject } from '../abstract/base.js';
 
 import { strings } from '../../i18n/i18n.js';
 
@@ -17,6 +17,9 @@ const DEFAULT_LOWER_LIMIT = 35;
 const DEFAULT_UPPER_LIMIT = 65;
 
 const MODE_SWITCH_SUBTYPE_PREFIX = 'mode-';
+const ALERT_SUBTYPE = 'alert';
+const VALVE_SUBTYPE = 'valve';
+const VALVE_TITLE_PREFIX = 'Shut-OFF Valve - ';
 
 type TemperatureEntry = { temperature: number, timestamp: number }
 
@@ -34,6 +37,9 @@ export class WaterHeaterAccessory extends TemperatureControlAccessory {
   private readonly modeSwitches: ModeSwitch[] = [];
   private currentMode?: number;
   private enabled = false;
+
+  private alertService?: Service;
+  private valveService?: Service;
 
   constructor(dependency: AccessoryDependency, data: WaterHeaterData) {
     super(dependency, data, TemperatureDefaults(DEFAULT_SETPOINT, DEFAULT_LOWER_LIMIT, DEFAULT_UPPER_LIMIT));
@@ -86,6 +92,124 @@ export class WaterHeaterAccessory extends TemperatureControlAccessory {
 
     this.enabled = active === dependency.Characteristic.Active.ACTIVE;
     this.setupModeSwitches(dependency, data);
+
+    this.setupAlertSensor(dependency, data);
+    this.setupShutOffValve(dependency, data);
+
+    this.setupHealth(CustomCharacteristicKey.TankHealth, data['@TANK']?.value, MQTTKey.TANK_HEALTH_U, strings.waterHeater.tankHealth);
+    this.setupHealth(CustomCharacteristicKey.CompressorHealth, data['@COMBUSTION']?.value, MQTTKey.COMPRESSOR_HEALTH_U,
+      strings.waterHeater.compressorHealth);
+  }
+
+  public mqttMessageReceived(message: Record<string, ValueOrObject<PrimitiveTypes>>): void {
+    super.mqttMessageReceived(message);
+
+    // The valve state is only in @VALVESTATUS's title, which the base handlers drop
+    if (this.valveService === undefined || message.serial_number !== this.identifier || !(MQTTKey.VALVE_STATUS_U in message)) {
+      return;
+    }
+
+    const isOpen = this.isValveOpen(message[MQTTKey.VALVE_STATUS_U]);
+    if (isOpen !== undefined) {
+      this.updateValve(isOpen, true);
+    }
+  }
+
+  private getOrAddService(dependency: AccessoryDependency, subtype: string, name: string, keep: boolean): Service | undefined {
+
+    let service = this.platformAccessory.getServiceById(dependency.Service.ContactSensor, subtype);
+
+    if (!keep) {
+      if (service) {
+        this.platformAccessory.removeService(service);
+      }
+      return;
+    }
+
+    if (!service) {
+      service = this.platformAccessory.addService(dependency.Service.ContactSensor, name, subtype);
+      service.addOptionalCharacteristic(dependency.Characteristic.ConfiguredName);
+      service.setCharacteristic(dependency.Characteristic.ConfiguredName, name);
+    }
+
+    return service;
+  }
+
+  private setupAlertSensor(dependency: AccessoryDependency, data: WaterHeaterData) {
+
+    // Open while the water heater has alerts, so the Home app can notify on it
+    this.alertService = this.getOrAddService(dependency, ALERT_SUBTYPE, strings.waterHeater.alert, true);
+
+    const alertCount = data['@ALERTCOUNT'];
+    this.updateAlert(typeof alertCount === 'number' && alertCount > 0);
+
+    this.setUpdateHandler(MQTTKeys(MQTTKey.ALERT_COUNT_D, MQTTKey.ALERT_COUNT_U), async (value: PrimitiveTypes) => {
+      if (typeof value === 'number') {
+        this.updateAlert(value > 0);
+      }
+    });
+  }
+
+  private updateAlert(hasAlert: boolean) {
+    const state = hasAlert ? this.Characteristic.ContactSensorState.CONTACT_NOT_DETECTED : this.Characteristic.ContactSensorState.CONTACT_DETECTED;
+    this.alertService?.updateCharacteristic(this.Characteristic.ContactSensorState, state);
+  }
+
+  private setupShutOffValve(dependency: AccessoryDependency, data: WaterHeaterData) {
+
+    const isOpen = this.isDeviceAuth ? undefined : this.isValveOpen(data['@VALVESTATUS']);
+
+    this.valveService = this.getOrAddService(dependency, VALVE_SUBTYPE, strings.waterHeater.shutOffValve, isOpen !== undefined);
+
+    if (isOpen !== undefined) {
+      this.updateValve(isOpen, false);
+    }
+  }
+
+  private isValveOpen(valveStatus: unknown): boolean | undefined {
+
+    if (typeof valveStatus !== 'object' || valveStatus === null || !('title' in valveStatus)) {
+      return;
+    }
+
+    const title = valveStatus.title;
+    if (typeof title !== 'string' || !title.startsWith(VALVE_TITLE_PREFIX)) {
+      return;
+    }
+
+    switch (title.substring(VALVE_TITLE_PREFIX.length).trim().toLowerCase()) {
+    case 'open':
+      return true;
+    case 'closed':
+      return false;
+    }
+  }
+
+  private updateValve(isOpen: boolean, log: boolean) {
+
+    // The contact sensor reads "Open" or "Closed" the same as the valve
+    const state = isOpen ? this.Characteristic.ContactSensorState.CONTACT_NOT_DETECTED : this.Characteristic.ContactSensorState.CONTACT_DETECTED;
+    if (this.valveService?.getCharacteristic(this.Characteristic.ContactSensorState).value === state) {
+      return;
+    }
+
+    this.valveService?.updateCharacteristic(this.Characteristic.ContactSensorState, state);
+
+    if (log) {
+      this.logIfDesired(isOpen ? strings.waterHeater.shutOffValveOpen : strings.waterHeater.shutOffValveClosed);
+    }
+  }
+
+  private setupHealth(key: CustomCharacteristicKey, health: number | undefined, mqttKey: MQTTKey, logTemplate: string) {
+
+    if (typeof health !== 'number') {
+      if (this.service.testCharacteristic(this.characteristicFromKey(key))) {
+        this.service.removeCharacteristic(this.service.getCharacteristic(this.characteristicFromKey(key)));
+      }
+      return;
+    }
+
+    this.setup(key, health, MQTTKeys(MQTTKey.UNKNOWN, mqttKey), this.bindOnUpdateNumeric(key, logTemplate));
   }
 
   private setupModeSwitches(dependency: AccessoryDependency, data: WaterHeaterData) {

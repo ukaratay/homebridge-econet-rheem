@@ -111,5 +111,8 @@ export type WaterHeaterData = EquipmentData & {
   '@RUNNING'?: string,
   '@ENABLED'?: NumberValue,
   '@MODE'?: Mode,
+  '@TANK'?: NumberValue,
+  '@COMBUSTION'?: NumberValue,
+  '@VALVESTATUS'?: unknown,
   '@HOTWATER'?: string;
 }

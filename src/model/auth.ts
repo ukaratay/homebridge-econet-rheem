@@ -13,17 +13,17 @@ export enum AuthType {
 }
 
 abstract class Auth {
-  constructor(public readonly type: AuthType, protected readonly expiration: number) {}
+  constructor(public readonly type: AuthType, protected readonly expiresAt: number) {}
 
   get isExpired(): boolean {
-    return Date.now() >= this.expiration;
+    return Date.now() >= this.expiresAt;
   }
 }
 
 export class UserAuth extends Auth {
 
-  constructor(private readonly data: UserTokenData, expiration: number = Date.now() + EXPIRATION) {
-    super(AuthType.USER, expiration);
+  constructor(private readonly data: UserTokenData, expiresAt: number = Date.now() + EXPIRATION) {
+    super(AuthType.USER, expiresAt);
   }
 
   get token(): string {
@@ -39,7 +39,7 @@ export class UserAuth extends Auth {
   }
 
   save(encryptionKey: string) {
-    const serialized = JSON.stringify({ data: this.data, expiration: this.expiration });
+    const serialized = JSON.stringify({ data: this.data, expiresAt: this.expiresAt });
     Properties.set(USER_AUTH_IDENTIFIER, UserAuth.name, serialized, encryptionKey);
   }
 
@@ -50,8 +50,8 @@ export class UserAuth extends Auth {
       return;
     }
 
-    const obj = JSON.parse(decrypted) as { data: UserTokenData, expiration: number | undefined };
-    return new UserAuth(obj.data, obj.expiration ?? -1);
+    const obj = JSON.parse(decrypted) as { data: UserTokenData, expiresAt: number | undefined };
+    return new UserAuth(obj.data, obj.expiresAt ?? -1);
   }
 
   static async reset() {
@@ -75,13 +75,16 @@ export class DeviceAuth extends Auth {
     return this.data.deviceToken;
   }
 
-  static save(serialNumber: string, data: DeviceTokenData, encryptionKey: string) {
-    data.expiresAt = Date.now() + EXPIRATION;
+  static save(serialNumber: string, data: DeviceTokenData, encryptionKey: string): DeviceAuth {
+    data.expiresAt = data.expiresAt !== -1 ? data.expiresAt : Date.now() + EXPIRATION;
 
     const serialized = JSON.stringify({ data });
     Properties.set(serialNumber, DeviceAuth.name, serialized, encryptionKey);
 
-    DeviceAuth.cache.set(serialNumber, new DeviceAuth(data));
+    const deviceAuth = new DeviceAuth(data);
+    DeviceAuth.cache.set(serialNumber, deviceAuth);
+
+    return deviceAuth;
   }
 
   static load(serialNumber: string, encryptionKey: string): DeviceAuth | undefined {

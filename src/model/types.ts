@@ -12,7 +12,7 @@ import { DeviceAuth, UserAuth } from './auth.js';
 export type PlatformConfig = HBPlatformConfig & {
   email: string,
   password: string,
-  devices?: DeviceDetails[]
+  devices?: DeviceDetails[],
   enableHistory?: boolean,
   disableLogging?: boolean,
   debug?: boolean,
@@ -21,8 +21,10 @@ export type PlatformConfig = HBPlatformConfig & {
 export type DeviceDetails = {
   type?: DeviceType,
   serialNumber: string,
-  deviceName: string,
-  activeKey: string
+  ignore?: boolean,
+  featureModes?: boolean,
+  deviceName?: string,
+  activeKey?: string
 }
 
 export type AccessoryDependency = {
@@ -35,7 +37,7 @@ export type AccessoryDependency = {
   debug: boolean,
   email: string,
   auth: DeviceAuth | UserAuth,
-  deviceType?: DeviceType,
+  device?: DeviceDetails,
 }
 
 export type UserTokenData = {
@@ -83,6 +85,7 @@ export type EquipmentData = {
   device_name: string,
   mac_address: string,
   '@ALERTCOUNT'?: number,
+  '@MODE'?: Mode,
   '@NAME'?: StringValue,
   '@RUNNINGSTATUS'?: StringValue,
   '@SETPOINT'?: Setpoint,
@@ -93,13 +96,12 @@ type ModeConstraints = {
   enumText?: string[];
 }
 
-type Mode = {
+export type Mode = {
   constraints?: ModeConstraints;
   value?: number;
 }
 
 export type ThermostatData = EquipmentData & {
-  '@MODE'?: Mode,
   '@HUMIDITY'?: NumberValue,
   '@COOLSETPOINT'?: Setpoint,
   '@HEATSETPOINT'?: Setpoint,
